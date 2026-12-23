@@ -1,0 +1,14 @@
+/*
+  X-Robots-Tag: noindex
+
+/
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/data-2012.enc.json
+  Cache-Control: no-cache
+
+/live.enc.json
+  Cache-Control: no-cache
