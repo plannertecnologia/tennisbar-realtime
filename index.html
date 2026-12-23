@@ -616,7 +616,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
 document.querySelectorAll('.mod').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 let KEY=null;
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-let ENC=null;async function getEnc(){const r=await fetch('data-2012.enc.json',{cache:'no-store'});if(!r.ok)throw new Error('net');return r.json()}
+let ENC=null;async function getEnc(){const t=Date.now();for(const u of ['https://raw.githubusercontent.com/plannertecnologia/tennisbar-aovivo/main/base.enc.json?t='+t,'data-2012.enc.json']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}}throw new Error('net')}
 async function derive(u,p,e){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(u.trim().toLowerCase()+':'+p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.salt),iterations:e.it,hash:'SHA-256'},km,{name:'AES-GCM',length:256},true,['decrypt'])}
 async function openData(key,e){let pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.iv)},key,b64(e.ct));if(e.gz){try{pt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}catch(x){throw new Error('Atualize o iPhone para abrir o app (iOS 16.4 ou mais recente).')}}return JSON.parse(new TextDecoder().decode(pt))}
 async function boot(spin){const b=$('#ref');if(spin){b.style.transition='transform .5s';b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transition='';b.style.transform=''},520)}
