@@ -616,14 +616,17 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelect
 document.querySelectorAll('.mod').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('on')}));
 let KEY=null;
 const b64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
-let ENC=null;async function getEnc(){const t=Date.now();for(const u of ['https://raw.githubusercontent.com/plannertecnologia/tennisbar-aovivo/main/base.enc.json?t='+t,'data-2012.enc.json']){try{const r=await fetch(u,{cache:'no-store'});if(r.ok)return await r.json()}catch(_){}}throw new Error('net')}
+let ENC=null;const SRCS=()=>['https://raw.githubusercontent.com/plannertecnologia/tennisbar-aovivo/main/base.enc.json?t='+Date.now(),'data-2012.enc.json'];
+async function getEncAt(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw new Error('net');return r.json()}
+async function getEnc(){for(const u of SRCS()){try{return await getEncAt(u)}catch(_){}}throw new Error('net')}
+async function openAny(u,p){let last=null;for(const s of SRCS()){let e;try{e=await getEncAt(s)}catch(_){continue}try{const k=await derive(u,p,e);const j=await openData(k,e);ENC=e;return [k,j]}catch(x){last=x}}throw last||new Error('net')}
 async function derive(u,p,e){const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(u.trim().toLowerCase()+':'+p),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(e.salt),iterations:e.it,hash:'SHA-256'},km,{name:'AES-GCM',length:256},true,['decrypt'])}
 async function openData(key,e){let pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(e.iv)},key,b64(e.ct));if(e.gz){try{pt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}catch(x){throw new Error('Atualize o iPhone para abrir o app (iOS 16.4 ou mais recente).')}}return JSON.parse(new TextDecoder().decode(pt))}
 async function boot(spin){const b=$('#ref');if(spin){b.style.transition='transform .5s';b.style.transform='rotate(360deg)';setTimeout(()=>{b.style.transition='';b.style.transform=''},520)}
-  if(!KEY)return;try{ENC=await getEnc();const j=await openData(KEY,ENC);const v=st.view,p=st.per;setDB(fromJSON(j));st.view=v;st.per=p;if(p==='vivo'||v==='vivo')await getLive(true);render()}catch(e){logout('Base atualizada: entre de novo.')}}
+  if(!KEY)return;try{let j=null;for(const u of SRCS()){try{const e=await getEncAt(u);j=await openData(KEY,e);ENC=e;break}catch(_){}}if(!j)throw new Error('x');const v=st.view,p=st.per;setDB(fromJSON(j));st.view=v;st.per=p;if(p==='vivo'||v==='vivo')await getLive(true);render()}catch(e){logout('Base atualizada: entre de novo.')}}
 function logout(msg){KEY=null;try{localStorage.removeItem('tbk')}catch{}$('#cov').classList.remove('hide');$('#le').textContent=msg||'';$('#lp').value=''}
 $('#lg').addEventListener('submit',async ev=>{ev.preventDefault();const btn=$('#lb'),er=$('#le');btn.disabled=true;btn.textContent='Entrando…';er.textContent='';
-  try{ENC=ENC||await getEnc();const k=await derive($('#lu').value,$('#lp').value,ENC);let j;try{j=await openData(k,ENC)}catch{throw new Error('Usuário ou senha incorretos.')}
+  try{let k,j;try{[k,j]=await openAny($('#lu').value,$('#lp').value)}catch(x){throw new Error(x&&x.message==='net'?'net':'Usuário ou senha incorretos.')}
     KEY=k;if($('#lr').checked){try{const raw=await crypto.subtle.exportKey('raw',k);localStorage.setItem('tbk',btoa(String.fromCharCode(...new Uint8Array(raw))))}catch{}}
     setDB(fromJSON(j));st.view='lojas';st.per='vivo';await getLive(true);render();$('#cov').classList.add('hide');scrollTo(0,0)}
   catch(e){er.textContent=e.message==='net'||(e instanceof TypeError&&/fetch/i.test(e.message))?'Sem conexão. Tente de novo.':e.message}
