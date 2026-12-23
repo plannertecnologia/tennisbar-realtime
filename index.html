@@ -186,6 +186,7 @@ td.rk{color:var(--mut);font-size:14px;width:28px;text-align:center}
 .lv-k span{display:block;font-size:12px;color:var(--mut);font-weight:600}.lv-k b{display:block;font:800 24px/1.15 "Barlow Condensed",sans-serif}.lv-k small{font-size:12px;color:var(--mut)}
 .lv-box{margin:0 8px 10px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:8px}
 .lv-ch{width:100%;height:auto;display:block}.lv-lg{font-size:12px;color:var(--mut);display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:4px}.lv-lg i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.lv-upd{margin:0 8px 8px;padding:7px 10px;border-radius:10px;background:#eef1ff;color:#2a3170;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}.lv-upd:before{content:'';width:8px;height:8px;border-radius:50%;background:#21b36b;box-shadow:0 0 0 3px #21b36b33;flex:none}.lv-upd.velho:before{background:#e0a100;box-shadow:0 0 0 3px #e0a10033}
 .lv-warn{margin:0 8px 8px;padding:8px 10px;border-radius:10px;background:#fff4cc;color:#6b5200;font-size:13px;font-weight:600}
 </style>
 <main id="view"></main>
@@ -541,6 +542,10 @@ async function getLive(force){
     if(!best){LIVE=null;LIVEMSG='O robô de tempo real ainda não publicou dados.';return}
     LIVE=best;LIVEMSG=''}
   catch(x){LIVE=null;LIVEMSG='Não foi possível abrir os dados ao vivo.'}}
+function tempoDesde(txt){const m=/^(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)(?::(\d\d))?/.exec(txt||'');if(!m)return null;return Math.max(0,(Date.now()-new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0)))/1000)}
+function fmtDur(s){s=Math.round(s);if(s<60)return s+' s';const m=Math.floor(s/60),r=s%60;if(m<60)return m+' min '+String(r).padStart(2,'0')+' s';const h=Math.floor(m/60);return h+' h '+(m%60)+' min'}
+setInterval(()=>{for(const el of document.querySelectorAll('.lv-upd')){const a=tempoDesde(el.dataset.ts),p=tempoDesde(el.dataset.pub);if(a==null){el.textContent='';continue}
+  el.textContent='Venda atualizada há '+fmtDur(a)+' (Qlik das '+el.dataset.ts.slice(11,16)+')'+(p!=null?' · robô conferiu há '+fmtDur(p):'');el.classList.toggle('velho',a>1500)}},1000);
 setInterval(async()=>{if(KEY&&(st.view==='vivo'||(st.view==='lojas'&&st.per==='vivo'))&&!document.hidden){await getLive(true);const y=scrollY;render();scrollTo(0,y)}},300000);
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&KEY&&(st.per==='vivo'||st.view==='vivo')&&Date.now()-LIVEAT>120000){await getLive(true);render()}});
 function vVivo(){
@@ -573,7 +578,7 @@ function vVivo(){
   const tr=x=>{const o=x.o,p1=x.m?o.v/x.m*100:null,p2=o.lc?o.v/o.lc*100:null;return`<tr><td><span class="sc">${esc(x.l)}</span><span class="sn">${esc(NM[x.l]||'')}</span></td><td class="${cls(p1)}">${R$(o.v)}</td><td class="${cls(p1)}">${P(p1)}</td><td class="${cls(p2)}">${P(p2)}</td>${isT?`<td>${R$(pj(o))}</td>`:''}<td>${P(pfm(x.l))}</td><td>${nf0.format(o.c)}</td><td>${o.c?R$(o.v/o.c):'—'}</td><td>${o.c?nf2.format(o.q/o.c):'—'}</td></tr>`};
   const head=['Loja','Venda','%Meta dia',isT?'%LY até a hora':'%LY',...(isT?['Proj. dia']:[]),'% Fem. mês','Cupons','Ticket','PA'];
   const tot={l:'REDE',o:T,m:M};NM.REDE=`${rows.length} lojas · ${ok} ≥ 100%`;
-  return exBar()+fresh+`<div class="big ${c0}">${P(pm)}%</div><div class="ant">da meta do dia ${dmy(D)}${isT?` · até ${LIVE.ts.slice(11,16)}`:' · dia fechado'}</div>
+  return exBar()+(isT?`<div class="lv-upd" data-ts="${esc(LIVE.ts||'')}" data-pub="${esc(LIVE.pub||'')}"></div>`:'')+fresh+`<div class="big ${c0}">${P(pm)}%</div><div class="ant">da meta do dia ${dmy(D)}${isT?` · até ${LIVE.ts.slice(11,16)}`:' · dia fechado'}</div>
   <div class="lv-grid">${kp('Venda',`R$ ${R$(T.v)}`,M?`meta R$ ${R$(M)}`:'')}${kp(isT?'Contra 2025 até a mesma hora':'Contra 2025',`${P(pl)}%`,`LY R$ ${R$(isT?T.lc:T.lf)}`)}${isT?kp('Projeção do dia',`R$ ${R$(pj(T))}`,pp!=null?`${P(pp)}% da meta`:''):''}${kp('Cupons',nf0.format(T.c),`ticket R$ ${T.c?R$(T.v/T.c):'—'} · PA ${T.c?nf2.format(T.q/T.c):'—'}`)}</div>
   <div class="h2">Venda por hora <span>R$ por hora</span></div><div class="lv-box">${svg}</div>
   ${tbl(head,[tot,...rows].map(tr).join('').replace('<tr>','<tr class="tot">'),false,null)}
