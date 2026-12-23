@@ -525,23 +525,26 @@ async function getLive(force){
   if(!LK){LIVEMSG='O tempo real ainda não foi ativado nesta base.';LIVE=null;return}
   if(!force&&LIVE&&Date.now()-LIVEAT<60000)return;
   LIVEAT=Date.now();
-  try{const GH='plannertecnologia/tennisbar-aovivo',t=Date.now();let r=null;
-    for(const [u,o] of [['https://raw.githubusercontent.com/'+GH+'/main/live.enc.json?t='+t,{cache:'no-store'}],['https://api.github.com/repos/'+GH+'/contents/live.enc.json?t='+t,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}}],['live.enc.json?t='+t,{cache:'no-store'}]]){
-      try{const x=await fetch(u,o);if(x.ok){r=x;break}}catch(_){}}
-    if(!r){LIVE=null;LIVEMSG='O robô de tempo real ainda não publicou dados.';return}
-    const e=await r.json();const kb=b64(LK);
+  const dec=async e=>{const kb=b64(LK);
     const ek=await crypto.subtle.importKey('raw',kb.slice(0,32),{name:'AES-CBC'},false,['decrypt']);
     const mk=await crypto.subtle.importKey('raw',kb.slice(32,64),{name:'HMAC',hash:'SHA-256'},false,['verify']);
     const iv=b64(e.iv),ct=b64(e.ct);const msg=new Uint8Array(iv.length+ct.length);msg.set(iv);msg.set(ct,iv.length);
     if(!await crypto.subtle.verify('HMAC',mk,b64(e.mac),msg))throw new Error('mac');
     let pt=await crypto.subtle.decrypt({name:'AES-CBC',iv},ek,ct);
     pt=await new Response(new Blob([pt]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    LIVE=JSON.parse(new TextDecoder().decode(pt));LIVEMSG=''}
+    return JSON.parse(new TextDecoder().decode(pt))};
+  const idade=o=>{const m=/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)/.exec(o&&o.ts||'');return m?(Date.now()-new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]))/60000:1e9};
+  try{const GH='plannertecnologia/tennisbar-aovivo',t=Date.now();let best=null;
+    const fontes=[['https://raw.githubusercontent.com/'+GH+'/main/live.enc.json?t='+t,{cache:'no-store'}],['https://api.github.com/repos/'+GH+'/contents/live.enc.json?t='+t,{cache:'no-store',headers:{Accept:'application/vnd.github.raw'}}],['live.enc.json?t='+t,{cache:'no-store'}]];
+    for(const [u,o] of fontes){
+      try{const x=await fetch(u,o);if(!x.ok)continue;const d=await dec(await x.json());if(!best||idade(d)<idade(best))best=d;if(idade(best)<=8)break}catch(_){}}
+    if(!best){LIVE=null;LIVEMSG='O robô de tempo real ainda não publicou dados.';return}
+    LIVE=best;LIVEMSG=''}
   catch(x){LIVE=null;LIVEMSG='Não foi possível abrir os dados ao vivo.'}}
 setInterval(async()=>{if(KEY&&(st.view==='vivo'||(st.view==='lojas'&&st.per==='vivo'))&&!document.hidden){await getLive(true);const y=scrollY;render();scrollTo(0,y)}},300000);
 document.addEventListener('visibilitychange',async()=>{if(!document.hidden&&KEY&&(st.per==='vivo'||st.view==='vivo')&&Date.now()-LIVEAT>120000){await getLive(true);render()}});
 function vVivo(){
-  if(!LIVE)return`<div class="empty">${esc(LIVEMSG||'Carregando a venda de hoje…')}<br><br>A venda de hoje é publicada pelo robô a cada 15 minutos.<br><br><button class="chip on" data-p="hoje">Ver ${MAX===dn(new Date().getFullYear(),new Date().getMonth()+1,new Date().getDate())-1?'ontem':dmy(MAX)}</button></div>`;
+  if(!LIVE)return`<div class="empty">${esc(LIVEMSG||'Carregando a venda de hoje…')}<br><br>A venda de hoje é publicada pelo robô a cada 5 minutos.<br><br><button class="chip on" data-p="hoje">Ver ${MAX===dn(new Date().getFullYear(),new Date().getMonth()+1,new Date().getDate())-1?'ontem':dmy(MAX)}</button></div>`;
   const H=dnS(LIVE.hoje),D=H,L=lydC(D,st.cal),isT=D===H;
   const hh=+LIVE.ts.slice(11,13),mm=+LIVE.ts.slice(14,16),ch=isT?hh:99,fr=isT?mm/60:0;
   const z=()=>({v:0,q:0,c:0,lc:0,lf:0}),by={},hr={};
@@ -560,7 +563,7 @@ function vVivo(){
   const pm=M?T.v/M*100:null,pl=T.lc?T.v/T.lc*100:null,pp=M?pj(T)/M*100:null;
   const c0=pm==null?'':pm>=100?'ok':pm>=95?'warn':'bad';
   const age=(Date.now()-new Date(LIVE.ts.replace(' ','T')+':00').getTime())/6e4;
-  const fresh=isT&&age>25&&hh<23?`<div class="lv-warn">Última atualização há ${Math.round(age)} min. O robô atualiza a cada 15 minutos, conforme o Qlik recarrega.</div>`:'';
+  const fresh=isT&&age>25&&hh<23?`<div class="lv-warn">Última atualização há ${Math.round(age)} min. O robô atualiza a cada 5 minutos, conforme o Qlik recarrega.</div>`:'';
   
   const kp=(t,v,sub)=>`<div class="lv-k"><span>${t}</span><b>${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   const hs=[];for(let h=8;h<=22;h++)hs.push(h);const mx=Math.max(1,...hs.map(h=>Math.max(hr[h]?.t||0,hr[h]?.l||0)));
